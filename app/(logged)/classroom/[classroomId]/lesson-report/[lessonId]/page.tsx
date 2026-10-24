@@ -29,7 +29,7 @@ export default async function Page({ params }: {
   const enrollments = await (async () => {
     if (lessonReport) {
       const reportAttendances = await dbGetAttendancesByLessonReport({
-        lessonReportId: lesson.id,
+        lessonReportId: lessonReport.id,
       })
 
       return reportAttendances.map((at) => ({
