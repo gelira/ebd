@@ -1,6 +1,6 @@
 import { dbGetLessonsByTerm } from '@/app/_lib/db/lesson'
 import { dbGetLessonReportsByLesson } from '@/app/_lib/db/lesson-report'
-import { dbGetCurrentTerm } from '@/app/_lib/db/term'
+import TermDb from '@/app/_lib/db/term'
 import { requireUser } from '@/app/_lib/services/auth'
 import { Box, Typography } from '@mui/material'
 import LessonSelect from './_components/lesson-select'
@@ -8,7 +8,7 @@ import LessonSelect from './_components/lesson-select'
 export default async function Page() {
   const user = await requireUser()
 
-  const term = await dbGetCurrentTerm({ churchId: user.churchId })
+  const term = await TermDb.getCurrentTerm({ churchId: user.churchId })
 
   if (!term) {
     return (

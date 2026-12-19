@@ -1,4 +1,4 @@
-import prisma from '@/app/_lib/db/prisma'
+import PersonDb from '@/app/_lib/db/person'
 import { requireUser } from '@/app/_lib/services/auth'
 import { Button, Stack, Typography } from '@mui/material'
 import Link from 'next/link'
@@ -8,9 +8,8 @@ import PersonsTable from './_components/persons-table'
 export default async function Page() {
   const user = await requireUser()
 
-  const persons = await prisma.person.findMany({
-    where: { churchId: user.churchId },
-    orderBy: { completeName: 'asc' },
+  const persons = await PersonDb.getPersons({
+    churchId: user.churchId,
   })
 
   return (

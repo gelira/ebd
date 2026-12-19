@@ -25,23 +25,19 @@ async function filterPersonIdsByName({ name, churchId }: {
 }
 
 async function filterPersonsWithoutEnrollmentsInClassroomByName({
-  churchId, classroomId, termId, name
+  churchId, classroomId, termId, name = ''
 }: {
-  name: string
   churchId: number
   classroomId?: number
   termId?: number
+  name?: string
 }) {
   const personIds = await filterPersonIdsByName({ churchId, name })
-
-  if (personIds.length === 0) {
-    return []
-  }
 
   return await prisma.person.findMany({
     where: {
       churchId,
-      id: { in: personIds },
+      ...(personIds.length > 0 ? { id: { in: personIds } } : {}),
       ...(classroomId && termId ? {
         enrollments: {
           none: {
@@ -75,7 +71,28 @@ async function getPersonsByName({ churchId, name }: {
   return await filterPersonsWithoutEnrollmentsInClassroomByName({ churchId, name })
 }
 
+async function getPersons({ churchId }: {
+  churchId: number
+}) {
+  return await prisma.person.findMany({
+    where: { churchId },
+    orderBy: { completeName: 'asc' },
+  })
+}
+
+async function getPerson({ id, churchId }: {
+  churchId: number
+  id: number
+}) {
+  return await prisma.person.findFirst({
+    where: { id, churchId },
+    orderBy: { completeName: 'asc' },
+  })
+}
+
 export default {
   getPersonsWithoutEnrollmentsInClassroomByName,
   getPersonsByName,
+  getPersons,
+  getPerson,
 } as const

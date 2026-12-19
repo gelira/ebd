@@ -1,6 +1,6 @@
 import { dbGetEnrollmentsByClassroomAndTerm } from '@/app/_lib/db/enrollment'
 import { dbGetLessonsByTerm } from '@/app/_lib/db/lesson'
-import { dbGetCurrentTerm } from '@/app/_lib/db/term'
+import TermDb from '@/app/_lib/db/term'
 import { requireUser } from '@/app/_lib/services/auth'
 import { requireClassroom } from '@/app/_lib/services/classroom'
 import { Alert, Box, Button, Typography } from '@mui/material'
@@ -16,7 +16,7 @@ export default async function Page({ params }: {
   const user = await requireUser()
   const classroom = await requireClassroom({ classroomId, userId: user.id })
 
-  const currentTerm = await dbGetCurrentTerm({
+  const currentTerm = await TermDb.getCurrentTerm({
     churchId: user.churchId
   })
 

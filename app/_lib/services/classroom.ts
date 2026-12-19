@@ -1,11 +1,11 @@
 import 'server-only'
 
-import { dbGetClassroom } from '@/app/_lib/db/classroom'
+import ClassroomDb from '@/app/_lib/db/classroom'
 import { parseIntParam } from '@/app/_lib/utils/params'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 
-const getClassroom = cache(dbGetClassroom)
+const getClassroom = cache(ClassroomDb.getClassroom)
 
 export async function requireClassroom({ classroomId, userId }: {
   classroomId: any
@@ -13,7 +13,7 @@ export async function requireClassroom({ classroomId, userId }: {
 }) {
   const parsedId = parseIntParam(classroomId)
 
-  const classroom = await getClassroom(parsedId, userId)
+  const classroom = await getClassroom({ id: parsedId, userId })
 
   if (!classroom) {
     notFound()

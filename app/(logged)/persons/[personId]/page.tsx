@@ -1,11 +1,14 @@
-import { dbGetPerson } from '@/app/_lib/db/person'
+import { notFound } from 'next/navigation'
+
+import PersonDb from '@/app/_lib/db/person'
 import { requireUser } from '@/app/_lib/services/auth'
 import { parseIntParam } from '@/app/_lib/utils/params'
-import { notFound } from 'next/navigation'
 
 import PersonForm from './_components/form'
 
-export default async function Page({ params }: { params: Promise<{ personId: string }> }) {
+export default async function Page({ params }: {
+  params: Promise<{ personId: string }> }
+) {
   const user = await requireUser()
   
   const { personId } = await params
@@ -19,9 +22,9 @@ export default async function Page({ params }: { params: Promise<{ personId: str
 
     const parsedId = parseIntParam(personId)
 
-    const person = await dbGetPerson({
+    const person = await PersonDb.getPerson({
+      churchId: user.churchId,
       id: parsedId,
-      churchId: user.churchId
     })
 
     if (!person) {
