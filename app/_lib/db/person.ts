@@ -3,7 +3,7 @@ import 'server-only'
 import { Prisma } from '../generated/prisma/client'
 import prisma from './prisma'
 
-export async function dbFilterPersonIdsByName({ name, churchId }: {
+async function filterPersonIdsByName({ name, churchId }: {
   name: string
   churchId: number
 }) {
@@ -24,30 +24,58 @@ export async function dbFilterPersonIdsByName({ name, churchId }: {
   return matches.map((match) => match.id)
 }
 
-export async function dbGetPerson({ id, churchId }: {
-  id: number
+async function filterPersonsWithoutEnrollmentsInClassroomByName({
+  churchId, classroomId, termId, name
+}: {
+  name: string
   churchId: number
+  classroomId?: number
+  termId?: number
 }) {
-  return await prisma.person.findFirst({
-    where: { id, churchId },
-  })
-}
+  const personIds = await filterPersonIdsByName({ churchId, name })
 
-export async function dbGetPersonsWithoutEnrollmentsInClassroom({ churchId, classroomId, termId }: {
-  classroomId: number
-  churchId: number
-  termId: number
-}) {
+  if (personIds.length === 0) {
+    return []
+  }
+
   return await prisma.person.findMany({
     where: {
       churchId,
-      enrollments: {
-        none: {
-          termId,
-          classroomId,
+      id: { in: personIds },
+      ...(classroomId && termId ? {
+        enrollments: {
+          none: {
+            classroomId,
+            termId,
+          },
         },
-      },
+      } : {}),
     },
     orderBy: { completeName: 'asc' },
   })
 }
+
+async function getPersonsWithoutEnrollmentsInClassroomByName({
+  churchId, classroomId, termId, name = ''
+}: {
+  churchId: number
+  classroomId: number
+  termId: number
+  name?: string
+}) {
+  return await filterPersonsWithoutEnrollmentsInClassroomByName({
+    churchId, name, classroomId, termId
+  })
+}
+
+async function getPersonsByName({ churchId, name }: {
+  churchId: number
+  name: string
+}) {
+  return await filterPersonsWithoutEnrollmentsInClassroomByName({ churchId, name })
+}
+
+export default {
+  getPersonsWithoutEnrollmentsInClassroomByName,
+  getPersonsByName,
+} as const

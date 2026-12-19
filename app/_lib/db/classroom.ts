@@ -1,11 +1,15 @@
 import 'server-only'
+
 import prisma from './prisma'
 
-export async function dbGetClassroom(id: number, userId: number) {
-  return await prisma.classroom.findFirst({
+async function filterClassroomsByUserId({ userId, id }: {
+  userId: number
+  id?: number
+}) {
+  return await prisma.classroom.findMany({
     where: {
       AND: [
-        { id },
+        { ...(id && { id }) },
         {
           OR: [
             {
@@ -31,51 +35,30 @@ export async function dbGetClassroom(id: number, userId: number) {
     include: {
       congregation: true,
     },
-  })
-}
-
-export async function getClassroomsByUserId(userId: number) {
-  return await prisma.classroom.findMany({
-    where: {
-      OR: [
-        {
-          usersClassroom: {
-            some: {
-              userId,
-            },
-          },
-        },
-        {
-          congregation: {
-            usersCongregation: {
-              some: {
-                userId,
-              },
-            },
-          },
-        },
-      ],
-    },
-    include: {
-      congregation: true,
-    },
     orderBy: {
       name: 'asc',
     },
   })
 }
 
-export async function dbGetClassroomsByCongregationId({ congregationId }: {
-  congregationId: number
+async function getClassroomsByUserId({ userId }: {
+  userId: number
 }) {
-  return await prisma.classroom.findMany({
-    where: {
-      congregationId,
-    },
-    orderBy: {
-      name: 'asc',
-    },
-  })
+  return await filterClassroomsByUserId({ userId })
 }
 
-export type ClassroomWithCongregation = Awaited<ReturnType<typeof dbGetClassroom>>
+async function getClassroom({ userId, id }: {
+  userId: number
+  id: number
+}) {
+  const results = await filterClassroomsByUserId({ userId, id })
+
+  return results.length > 0 ? results[0] : null
+}
+
+export default {
+  getClassroomsByUserId,
+  getClassroom,
+} as const
+
+export type ClassroomWithCongregation = Awaited<ReturnType<typeof getClassroom>>
