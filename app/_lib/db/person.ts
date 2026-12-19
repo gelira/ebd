@@ -34,6 +34,10 @@ async function filterPersonsWithoutEnrollmentsInClassroomByName({
 }) {
   const personIds = await filterPersonIdsByName({ churchId, name })
 
+  if (name && personIds.length === 0) {
+    return []
+  }
+
   return await prisma.person.findMany({
     where: {
       churchId,
