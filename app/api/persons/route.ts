@@ -1,5 +1,6 @@
 import ClassroomDb from '@/app/_lib/db/classroom'
 import PersonDb from '@/app/_lib/db/person'
+import TermDb from '@/app/_lib/db/term'
 import prisma from '@/app/_lib/db/prisma'
 import { getAuthenticatedUser } from '@/app/_lib/services/auth'
 import { parseDateString } from '@/app/_lib/utils/date'
@@ -9,12 +10,7 @@ import { z } from 'zod'
 const GetQuerySchema = z.object({
   name: z.string().trim().min(1),
   classroomId: z.coerce.number().int().positive().optional(),
-  termId: z.coerce.number().int().positive().optional(),
-}).refine(
-  ({ classroomId, termId }) =>
-    !classroomId === !termId,
-  { message: 'classroomId and termId must be provided together' }
-)
+})
 
 const PostSchema = z.object({
   completeName: z.string(),
@@ -40,11 +36,11 @@ export async function GET(request: Request) {
       )
     }
 
-    const { name, classroomId, termId } = query.data
+    const { name, classroomId } = query.data
 
     let persons
 
-    if (classroomId && termId) {
+    if (classroomId) {
       const classroom = await ClassroomDb.getClassroom({
         id: classroomId,
         userId: user.id,
@@ -57,12 +53,8 @@ export async function GET(request: Request) {
         )
       }
 
-      const term = await prisma.term.findFirst({
-        where: {
-          id: termId,
-          churchId: user.churchId,
-          completed: false,
-        },
+      const term = await TermDb.getCurrentTerm({
+        churchId: user.churchId,
       })
 
       if (!term) {
@@ -75,7 +67,7 @@ export async function GET(request: Request) {
       persons = await PersonDb.getPersonsWithoutEnrollmentsInClassroomByName({
         name,
         classroomId,
-        termId,
+        termId: term.id,
         churchId: user.churchId,
       })
     } else {

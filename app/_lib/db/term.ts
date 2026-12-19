@@ -1,7 +1,8 @@
 import 'server-only'
+
 import prisma from './prisma'
 
-export async function dbGetCurrentTerm({ churchId }: {
+async function getCurrentTerm({ churchId }: {
   churchId: number
 }) {
   return await prisma.term.findFirst({
@@ -15,3 +16,7 @@ export async function dbGetCurrentTerm({ churchId }: {
     ],
   })
 }
+
+export default {
+  getCurrentTerm,
+} as const

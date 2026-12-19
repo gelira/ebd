@@ -1,8 +1,8 @@
-import { dbGetPersonsWithoutEnrollmentsInClassroom } from '@/app/_lib/db/person'
-import { dbGetCurrentTerm } from '@/app/_lib/db/term'
+import TermDb from '@/app/_lib/db/term'
 import { requireUser } from '@/app/_lib/services/auth'
 import { requireClassroom } from '@/app/_lib/services/classroom'
 import { Box, Typography } from '@mui/material'
+
 import PersonSelect from '../_components/person-select'
 
 export default async function Page({ params }: {
@@ -13,14 +13,8 @@ export default async function Page({ params }: {
   const user = await requireUser()
   const classroom = await requireClassroom({ classroomId, userId: user.id })
 
-  const term = await dbGetCurrentTerm({
+  const term = await TermDb.getCurrentTerm({
     churchId: user.churchId
-  })
-
-  const persons = term && await dbGetPersonsWithoutEnrollmentsInClassroom({
-    classroomId: classroom.id,
-    churchId: term.churchId,
-    termId: term.id,
   })
 
   return (
@@ -39,7 +33,7 @@ export default async function Page({ params }: {
           <PersonSelect
             classroomId={classroom.id}
             termId={term?.id}
-            persons={persons ?? []}
+            persons={[]}
           />
         </div>
       </div>
