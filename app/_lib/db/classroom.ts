@@ -56,7 +56,21 @@ async function getClassroom({ userId, id }: {
   return results.length > 0 ? results[0] : null
 }
 
+async function getClassroomsByCongregationId({ congregationId }: {
+  congregationId: number
+}) {
+  return await prisma.classroom.findMany({
+    where: {
+      congregationId,
+    },
+    orderBy: {
+      name: 'asc',
+    },
+  })
+}
+
 export default {
+  getClassroomsByCongregationId,
   getClassroomsByUserId,
   getClassroom,
 } as const

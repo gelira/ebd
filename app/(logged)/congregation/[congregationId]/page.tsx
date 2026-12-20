@@ -1,4 +1,4 @@
-import { dbGetClassroomsByCongregationId } from '@/app/_lib/db/classroom'
+import ClassroomDb from '@/app/_lib/db/classroom'
 import { requireUser } from '@/app/_lib/services/auth'
 import { requireCongregation } from '@/app/_lib/services/congregation'
 import { Box, Card, CardActionArea, CardContent, Stack, Typography } from '@mui/material'
@@ -11,11 +11,10 @@ export default async function Page({ params }: {
 
   const user = await requireUser()
   const congregation = await requireCongregation({
-    congregationId,
-    userId: user.id,
+    congregationId, userId: user.id,
   })
 
-  const classrooms = await dbGetClassroomsByCongregationId({
+  const classrooms = await ClassroomDb.getClassroomsByCongregationId({
     congregationId: congregation.id,
   })
 

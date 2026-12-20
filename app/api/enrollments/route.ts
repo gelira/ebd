@@ -10,6 +10,68 @@ const PostSchema = z.object({
   personIdList: z.array(z.number().int().positive()).min(1)
 })
 
+const GetQuerySchema = z.object({
+  classroomId: z.coerce.number().int().positive(),
+})
+
+export async function GET(request: Request) {
+  try {
+    const user = await getAuthenticatedUser()
+
+    if (!user) {
+      return NextResponse.json({}, { status: 401 })
+    }
+
+    const query = GetQuerySchema.safeParse(
+      Object.fromEntries(new URL(request.url).searchParams)
+    )
+
+    if (!query.success) {
+      return NextResponse.json(
+        z.treeifyError(query.error),
+        { status: 400 }
+      )
+    }
+
+    const { classroomId } = query.data
+    const term = await TermDb.getCurrentTerm({
+      churchId: user.churchId,
+    })
+
+    if (!term) {
+      return NextResponse.json(
+        { message: 'Term not found' },
+        { status: 404 }
+      )
+    }
+
+    const classroom = await ClassroomDb.getClassroom({
+      id: classroomId,
+      userId: user.id,
+    })
+
+    if (!classroom) {
+      return NextResponse.json(
+        { message: 'Classroom not found' },
+        { status: 404 }
+      )
+    }
+
+    const personIdList =
+      await EnrollmentDb.getPersonIdListEnrolledToClassroom({
+        classroomId,
+        termId: term.id,
+      })
+
+    return NextResponse.json(personIdList)
+  } catch {
+    return NextResponse.json(
+      { message: 'error to process this request' },
+      { status: 500 }
+    )
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const user = await getAuthenticatedUser()

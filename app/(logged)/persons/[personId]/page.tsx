@@ -46,10 +46,7 @@ export default async function Page({
         userId: user.id,
       })
 
-      if (
-        !authorizedClassroom ||
-        authorizedClassroom.congregation.churchId !== user.churchId
-      ) {
+      if (!authorizedClassroom) {
         notFound()
       }
 

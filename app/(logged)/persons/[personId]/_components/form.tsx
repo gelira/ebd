@@ -45,6 +45,8 @@ export default function PersonForm({
   const [possibleDuplicates, setPossibleDuplicates] = useState<
     Pick<Person, 'id' | 'completeName'>[]
   >([])
+  const [enrolledPersonIds, setEnrolledPersonIds] = useState<number[]>([])
+  const [enrollmentLookupFailed, setEnrollmentLookupFailed] = useState(false)
   const [selectedDuplicateIds, setSelectedDuplicateIds] = useState<number[]>([])
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false)
   const [pending, startTransition] = useTransition()
@@ -102,6 +104,8 @@ export default function PersonForm({
     setCompleteName('')
     setBirthDate('')
     setPossibleDuplicates([])
+    setEnrolledPersonIds([])
+    setEnrollmentLookupFailed(false)
     setSelectedDuplicateIds([])
     setDuplicateDialogOpen(false)
     setErrorMessage('')
@@ -170,6 +174,41 @@ export default function PersonForm({
         if (duplicates.length > 0) {
           setPossibleDuplicates(duplicates)
           setSelectedDuplicateIds([])
+
+          if (isClassMode && classroom) {
+            setEnrolledPersonIds([])
+            setEnrollmentLookupFailed(false)
+
+            try {
+              const params = new URLSearchParams({
+                classroomId: String(classroom.id),
+              })
+              const enrollmentResponse = await fetch(
+                `/api/enrollments?${params}`
+              )
+
+              if (!enrollmentResponse.ok) {
+                throw new Error('Failed to check current enrollments')
+              }
+
+              const enrolledIds: unknown = await enrollmentResponse.json()
+
+              if (
+                !Array.isArray(enrolledIds) ||
+                enrolledIds.some(
+                  (id) => typeof id !== 'number' || !Number.isInteger(id)
+                )
+              ) {
+                throw new Error('Invalid enrollment response')
+              }
+
+              setEnrolledPersonIds(enrolledIds)
+            } catch {
+              setEnrolledPersonIds([])
+              setEnrollmentLookupFailed(true)
+            }
+          }
+
           setDuplicateDialogOpen(true)
           return
         }
@@ -210,6 +249,8 @@ export default function PersonForm({
     setErrorMessage('')
     setSuccessMessage('')
     setPossibleDuplicates([])
+    setEnrolledPersonIds([])
+    setEnrollmentLookupFailed(false)
     setSelectedDuplicateIds([])
     setDuplicateDialogOpen(false)
   }
@@ -232,7 +273,7 @@ export default function PersonForm({
 
       <Typography component="h1" variant="h5">
         {classroom
-          ? `Adicionar pessoa e adicionar à classe ${classroom.name}`
+          ? `Adicionar pessoa e matricular à classe ${classroom.name}`
           : person
             ? 'Editar pessoa'
             : 'Adicionar pessoa'}
@@ -305,18 +346,33 @@ export default function PersonForm({
             Encontramos pessoas com nome semelhante. Talvez você esteja
             cadastrando a mesma pessoa novamente:
           </DialogContentText>
+          {isClassMode && enrollmentLookupFailed && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              Não foi possível verificar as matrículas atuais. As opções
+              continuam habilitadas; a matrícula será processada normalmente.
+            </Alert>
+          )}
           <List dense>
             {possibleDuplicates.map((duplicate) => (
               <ListItem key={duplicate.id} disablePadding>
                 <FormControlLabel
-                  label={duplicate.completeName}
+                  label={`${duplicate.completeName}${
+                    enrolledPersonIds.includes(duplicate.id)
+                      ? ' (já matriculada na classe)'
+                      : ''
+                  }`}
                   control={(
                     <Checkbox
-                      checked={selectedDuplicateIds.includes(duplicate.id)}
+                      checked={
+                        !enrolledPersonIds.includes(duplicate.id) &&
+                        selectedDuplicateIds.includes(duplicate.id)
+                      }
                       onChange={(_, checked) =>
                         toggleDuplicateSelection(duplicate.id, checked)
                       }
-                      disabled={pending}
+                      disabled={
+                        pending || enrolledPersonIds.includes(duplicate.id)
+                      }
                     />
                   )}
                 />
