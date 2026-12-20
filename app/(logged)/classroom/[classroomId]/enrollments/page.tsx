@@ -33,7 +33,6 @@ export default async function Page({ params }: {
           <PersonSelect
             classroomId={classroom.id}
             termId={term?.id}
-            persons={[]}
           />
         </div>
       </div>
