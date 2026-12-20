@@ -1,5 +1,5 @@
 import { dbGetAttendancesByLessonReport } from '@/app/_lib/db/attendance'
-import { dbGetEnrollmentsByClassroomAndTerm } from '@/app/_lib/db/enrollment'
+import EnrollmentDb from '@/app/_lib/db/enrollment'
 import { dbGetLessonReport } from '@/app/_lib/db/lesson-report'
 import { requireUser } from '@/app/_lib/services/auth'
 import { requireClassroom } from '@/app/_lib/services/classroom'
@@ -39,7 +39,7 @@ export default async function Page({ params }: {
       }))
     }
 
-    const classroomEnrollments = await dbGetEnrollmentsByClassroomAndTerm({
+    const classroomEnrollments = await EnrollmentDb.getEnrollmentsByClassroomAndTerm({
       classroomId: classroom.id,
       termId: lesson.termId,
     })

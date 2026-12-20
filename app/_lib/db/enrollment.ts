@@ -1,7 +1,8 @@
 import 'server-only'
+
 import prisma from './prisma'
 
-export async function dbGetEnrollmentsByClassroomAndTerm({ classroomId, termId }: {
+async function getEnrollmentsByClassroomAndTerm({ classroomId, termId }: {
   classroomId: number
   termId: number
 }) {
@@ -21,11 +22,11 @@ export async function dbGetEnrollmentsByClassroomAndTerm({ classroomId, termId }
   })
 }
 
-export async function dbGetPersonIdListEnrolledToClassroom({ classroomId, termId }: {
+async function getPersonIdListEnrolledToClassroom({ classroomId, termId }: {
   classroomId: number
   termId: number
 }) {
-    const enrollments = await prisma.enrollment.findMany({
+  const enrollments = await prisma.enrollment.findMany({
     where: {
       classroomId,
       termId,
@@ -38,7 +39,7 @@ export async function dbGetPersonIdListEnrolledToClassroom({ classroomId, termId
   return enrollments.map((e) => e.personId)
 }
 
-export async function dbCreateEnrollments({ termId, churchId, classroomId, personIdList }: {
+async function createEnrollments({ termId, churchId, classroomId, personIdList }: {
   termId: number
   churchId: number
   classroomId: number
@@ -73,11 +74,17 @@ export async function dbCreateEnrollments({ termId, churchId, classroomId, perso
             classroomId,
             termId,
             enrollmentType,
-          }
+          },
         })
       })
     )
   })
 }
 
-export type EnrollmentWithPerson = Awaited<ReturnType<typeof dbGetEnrollmentsByClassroomAndTerm>>[number]
+export default {
+  getEnrollmentsByClassroomAndTerm,
+  getPersonIdListEnrolledToClassroom,
+  createEnrollments,
+} as const
+
+export type EnrollmentWithPerson = Awaited<ReturnType<typeof getEnrollmentsByClassroomAndTerm>>[number]

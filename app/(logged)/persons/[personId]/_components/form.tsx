@@ -4,14 +4,15 @@ import type { Person } from '@/app/_lib/generated/prisma/client'
 import {
   Alert,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   List,
   ListItem,
-  ListItemText,
   Stack,
   TextField,
   Typography,
@@ -20,21 +21,35 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
-export default function PersonForm({ person }: { person: Person | null }) {
+type Classroom = {
+  id: number
+  name: string
+}
+
+export default function PersonForm({
+  person,
+  classroom = null,
+}: {
+  person: Person | null
+  classroom?: Classroom | null
+}) {
   const initialCompleteName = person?.completeName ?? ''
   const initialBirthDate = person?.birthDate
     ? new Date(person.birthDate).toISOString().split('T')[0]
     : ''
 
   const [completeName, setCompleteName] = useState(initialCompleteName)
-  const router = useRouter()
   const [birthDate, setBirthDate] = useState(initialBirthDate)
   const [errorMessage, setErrorMessage] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
   const [possibleDuplicates, setPossibleDuplicates] = useState<
     Pick<Person, 'id' | 'completeName'>[]
   >([])
+  const [selectedDuplicateIds, setSelectedDuplicateIds] = useState<number[]>([])
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false)
   const [pending, startTransition] = useTransition()
+  const router = useRouter()
+  const isClassMode = person === null && classroom !== null
 
   const savePerson = async () => {
     const url = `/api/persons${person?.id ? `/${person.id}` : ''}`
@@ -44,30 +59,108 @@ export default function PersonForm({ person }: { person: Person | null }) {
       headers: {
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ completeName, birthDate }),
+      body: JSON.stringify({
+        completeName,
+        birthDate: birthDate || (person ? null : undefined),
+      }),
     })
 
     if (!response.ok) {
       throw new Error('Failed to save person')
     }
 
+    if (person) {
+      return person.id
+    }
+
+    const createdPerson: Pick<Person, 'id'> = await response.json()
+    return createdPerson.id
+  }
+
+  const enrollPersons = async (personIdList: number[]) => {
+    if (!classroom) {
+      throw new Error('Classroom is not available')
+    }
+
+    const response = await fetch('/api/enrollments', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        classroomId: classroom.id,
+        personIdList,
+      }),
+    })
+
+    if (!response.ok) {
+      throw new Error('Failed to enroll persons')
+    }
+  }
+
+  const resetForNextPerson = (message: string) => {
+    setCompleteName('')
+    setBirthDate('')
+    setPossibleDuplicates([])
+    setSelectedDuplicateIds([])
+    setDuplicateDialogOpen(false)
+    setErrorMessage('')
+    setSuccessMessage(message)
+  }
+
+  const saveAndFinish = async (keepFormOpen = false) => {
+    let personId: number
+
+    try {
+      personId = await savePerson()
+    } catch {
+      setDuplicateDialogOpen(false)
+      setErrorMessage('Não foi possível salvar a pessoa.')
+      return
+    }
+
+    if (classroom) {
+      try {
+        await enrollPersons([personId])
+      } catch {
+        setDuplicateDialogOpen(false)
+        setErrorMessage(
+          'A pessoa foi salva, mas não foi possível matriculá-la na classe. Tente novamente.'
+        )
+        return
+      }
+
+      if (keepFormOpen) {
+        resetForNextPerson('Pessoa adicionada e matriculada com sucesso.')
+      } else {
+        router.push(`/classroom/${classroom.id}`)
+      }
+
+      return
+    }
+
     router.push('/persons')
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = (keepFormOpen = false) => {
     setErrorMessage('')
-    startTransition(async () => {
-      try {
-        if (completeName.trim().length < 2) {
-          setErrorMessage('Insira um nome completo')
-          return
-        }
+    setSuccessMessage('')
 
+    startTransition(async () => {
+      if (completeName.trim().length < 2) {
+        setErrorMessage('Insira um nome completo')
+        return
+      }
+
+      try {
         const searchParams = new URLSearchParams({ name: completeName })
         const searchResponse = await fetch(`/api/persons?${searchParams}`)
 
         if (!searchResponse.ok) {
-          throw new Error('Failed to search for similar persons')
+          setErrorMessage(
+            'Não foi possível verificar pessoas com nome semelhante. Nenhum cadastro foi salvo.'
+          )
+          return
         }
 
         const matches: Pick<Person, 'id' | 'completeName'>[] =
@@ -76,13 +169,16 @@ export default function PersonForm({ person }: { person: Person | null }) {
 
         if (duplicates.length > 0) {
           setPossibleDuplicates(duplicates)
+          setSelectedDuplicateIds([])
           setDuplicateDialogOpen(true)
           return
         }
 
-        await savePerson()
+        await saveAndFinish(keepFormOpen)
       } catch {
-        setErrorMessage('Algo deu errado. Tente novamente.')
+        setErrorMessage(
+          'Não foi possível verificar pessoas com nome semelhante. Nenhum cadastro foi salvo.'
+        )
       }
     })
   }
@@ -90,10 +186,20 @@ export default function PersonForm({ person }: { person: Person | null }) {
   const handleConfirmSave = () => {
     setDuplicateDialogOpen(false)
     startTransition(async () => {
+      await saveAndFinish(isClassMode)
+    })
+  }
+
+  const handleEnrollSelected = () => {
+    startTransition(async () => {
       try {
-        await savePerson()
+        await enrollPersons(selectedDuplicateIds)
+        resetForNextPerson('Matrícula realizada com sucesso.')
       } catch {
-        setErrorMessage('Algo deu errado. Tente novamente.')
+        setDuplicateDialogOpen(false)
+        setErrorMessage(
+          'Não foi possível matricular as pessoas selecionadas na classe.'
+        )
       }
     })
   }
@@ -102,8 +208,18 @@ export default function PersonForm({ person }: { person: Person | null }) {
     setCompleteName(initialCompleteName)
     setBirthDate(initialBirthDate)
     setErrorMessage('')
+    setSuccessMessage('')
     setPossibleDuplicates([])
+    setSelectedDuplicateIds([])
     setDuplicateDialogOpen(false)
+  }
+
+  const toggleDuplicateSelection = (id: number, selected: boolean) => {
+    setSelectedDuplicateIds((current) =>
+      selected
+        ? [...current, id]
+        : current.filter((selectedId) => selectedId !== id)
+    )
   }
 
   return (
@@ -115,7 +231,11 @@ export default function PersonForm({ person }: { person: Person | null }) {
       </Link>
 
       <Typography component="h1" variant="h5">
-        {person ? 'Editar pessoa' : 'Adicionar pessoa'}
+        {classroom
+          ? `Adicionar pessoa e adicionar à classe ${classroom.name}`
+          : person
+            ? 'Editar pessoa'
+            : 'Adicionar pessoa'}
       </Typography>
 
       <TextField
@@ -124,6 +244,7 @@ export default function PersonForm({ person }: { person: Person | null }) {
         disabled={pending || duplicateDialogOpen}
         onChange={(e) => {
           setErrorMessage('')
+          setSuccessMessage('')
           setCompleteName(e.target.value)
         }}
         fullWidth
@@ -136,6 +257,7 @@ export default function PersonForm({ person }: { person: Person | null }) {
         disabled={pending || duplicateDialogOpen}
         onChange={(e) => {
           setErrorMessage('')
+          setSuccessMessage('')
           setBirthDate(e.target.value)
         }}
         slotProps={{ inputLabel: { shrink: true } }}
@@ -143,20 +265,37 @@ export default function PersonForm({ person }: { person: Person | null }) {
       />
 
       {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
+      {successMessage && <Alert severity="success">{successMessage}</Alert>}
 
-      <Button
-        variant="contained"
-        color="primary"
-        onClick={handleSubmit}
-        disabled={pending || duplicateDialogOpen}
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        {pending ? 'Salvando...' : 'Salvar'}
-      </Button>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 2 }}>
+        <Button
+          variant="contained"
+          color="primary"
+          onClick={() => handleSubmit()}
+          disabled={pending || duplicateDialogOpen}
+        >
+          {pending ? 'Salvando...' : isClassMode ? 'Adicionar' : 'Salvar'}
+        </Button>
+
+        {isClassMode && (
+          <Button
+            variant="outlined"
+            color="primary"
+            onClick={() => handleSubmit(true)}
+            disabled={pending || duplicateDialogOpen}
+          >
+            Adicionar e Continuar
+          </Button>
+        )}
+      </Stack>
 
       <Dialog
         open={duplicateDialogOpen}
-        onClose={handleCancelDuplicates}
+        onClose={() => {
+          if (!pending) {
+            handleCancelDuplicates()
+          }
+        }}
         fullWidth
         maxWidth="sm"
       >
@@ -169,7 +308,18 @@ export default function PersonForm({ person }: { person: Person | null }) {
           <List dense>
             {possibleDuplicates.map((duplicate) => (
               <ListItem key={duplicate.id} disablePadding>
-                <ListItemText primary={duplicate.completeName} />
+                <FormControlLabel
+                  label={duplicate.completeName}
+                  control={(
+                    <Checkbox
+                      checked={selectedDuplicateIds.includes(duplicate.id)}
+                      onChange={(_, checked) =>
+                        toggleDuplicateSelection(duplicate.id, checked)
+                      }
+                      disabled={pending}
+                    />
+                  )}
+                />
               </ListItem>
             ))}
           </List>
@@ -178,12 +328,24 @@ export default function PersonForm({ person }: { person: Person | null }) {
           <Button onClick={handleCancelDuplicates} disabled={pending}>
             Cancelar
           </Button>
+          {isClassMode && (
+            <Button
+              onClick={handleEnrollSelected}
+              disabled={pending || selectedDuplicateIds.length === 0}
+            >
+              Matricular selecionadas
+            </Button>
+          )}
           <Button
             onClick={handleConfirmSave}
             variant="contained"
             disabled={pending}
           >
-            {pending ? 'Salvando...' : 'Salvar'}
+            {pending
+              ? 'Salvando...'
+              : isClassMode
+                ? 'Salvar e matricular'
+                : 'Salvar'}
           </Button>
         </DialogActions>
       </Dialog>

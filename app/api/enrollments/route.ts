@@ -1,12 +1,11 @@
-import { dbGetClassroom } from '@/app/_lib/db/classroom'
-import { dbCreateEnrollments } from '@/app/_lib/db/enrollment'
-import prisma from '@/app/_lib/db/prisma'
+import ClassroomDb from '@/app/_lib/db/classroom'
+import EnrollmentDb from '@/app/_lib/db/enrollment'
+import TermDb from '@/app/_lib/db/term'
 import { getAuthenticatedUser } from '@/app/_lib/services/auth'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 const PostSchema = z.object({
-  termId: z.number().int().positive(),
   classroomId: z.number().int().positive(),
   personIdList: z.array(z.number().int().positive()).min(1)
 })
@@ -30,36 +29,35 @@ export async function POST(request: Request) {
       )
     }
 
-    const { termId, classroomId, personIdList } = validation.data
+    const { classroomId, personIdList } = validation.data
 
-    const term = await prisma.term.findFirst({
-      where: {
-        id: termId,
-        churchId: user.churchId,
-      },
+    const term = await TermDb.getCurrentTerm({
+      churchId: user.churchId,
     })
 
-    if (!term || term.completed) {
+    if (!term) {
       return NextResponse.json(
-        { message: 'Período não encontrado' },
-        { status: 400 }
+        { message: 'Term not found' },
+        { status: 404 }
       )
     }
 
-    const classroom = await dbGetClassroom(classroomId, user.id)
+    const classroom = await ClassroomDb.getClassroom({
+      id: classroomId, userId: user.id,
+    })
     
     if (!classroom) {
       return NextResponse.json(
-        { message: 'Classe não encontrada' },
-        { status: 400 }
+        { message: 'Classroom not found' },
+        { status: 404 }
       )
     }
 
-    await dbCreateEnrollments({
-      termId,
-      classroomId,
-      personIdList,
+    await EnrollmentDb.createEnrollments({
       churchId: user.churchId,
+      termId: term.id,
+      personIdList,
+      classroomId,
     })
   
     return NextResponse.json({}, { status: 200 })
